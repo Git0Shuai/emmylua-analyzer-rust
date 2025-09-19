@@ -68,11 +68,6 @@ pub fn analyze_assign_stat(analyzer: &mut DeclAnalyzer, stat: LuaAssignStat) -> 
     let (vars, value_exprs) = stat.get_var_and_expr_list();
     for (idx, var) in vars.iter().enumerate() {
         let value_expr_id = if let Some(expr) = value_exprs.get(idx) {
-            if let LuaExpr::CallExpr(call_expr) = expr
-                && (call_expr.is_define_class() || call_expr.is_define_entity())
-            {
-                continue;
-            }
             Some(expr.get_syntax_id())
         } else {
             None

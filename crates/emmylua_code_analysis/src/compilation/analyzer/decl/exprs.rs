@@ -1,12 +1,6 @@
-use emmylua_parser::{
-    LuaAst, LuaAstNode, LuaAstToken, LuaCallExpr, LuaClosureExpr, LuaDocTagCast, LuaExpr,
-    LuaFuncStat, LuaIndexExpr, LuaIndexKey, LuaLiteralExpr, LuaLiteralToken, LuaNameExpr,
-    LuaTableExpr, LuaVarExpr,
-};
+use emmylua_parser::{LuaAssignStat, LuaAst, LuaAstNode, LuaAstToken, LuaCallExpr, LuaClosureExpr, LuaDocTagCast, LuaExpr, LuaFuncStat, LuaIndexExpr, LuaIndexKey, LuaKind, LuaLiteralExpr, LuaLiteralToken, LuaNameExpr, LuaSyntaxKind, LuaTableExpr, LuaTokenKind, LuaVarExpr};
 
-use crate::{
-    compilation::analyzer::{common::bind_type, unresolve::UnResolveTableField}, db_index::{LuaDecl, LuaMember, LuaMemberKey, LuaMemberOwner}, FileId, InFiled, InferFailReason, LocalAttribute, LuaDeclExtra, LuaDeclId, LuaMemberFeature, LuaMemberId, LuaSignatureId, LuaType, LuaTypeAttribute, LuaTypeCache, LuaTypeDecl, LuaTypeDeclId
-};
+use crate::{compilation::analyzer::{common::bind_type, unresolve::UnResolveTableField}, db_index::{LuaDecl, LuaMember, LuaMemberKey, LuaMemberOwner}, FileId, InFiled, InferFailReason, LocalAttribute, LuaDeclExtra, LuaDeclId, LuaMemberFeature, LuaMemberId, LuaSignatureId, LuaType, LuaTypeAttribute, LuaTypeCache, LuaTypeDecl, LuaTypeDeclId};
 
 use super::DeclAnalyzer;
 
@@ -351,13 +345,11 @@ pub fn analyze_call_expr(analyzer: &mut DeclAnalyzer, expr: LuaCallExpr) -> Opti
                     &class_name,
                     file_id,
                     string_token.get_range(),
-                    LuaDeclExtra::Local {
-                        kind: string_token.syntax().kind(),
-                        attrib: Some(LocalAttribute::Module)
+                    LuaDeclExtra::Global {
+                        kind: LuaSyntaxKind::LiteralExpr.into(),
                     },
-                    Some(expr.get_syntax_id()),
+                    Some(expr.get_syntax_id())
                 );
-                let lua_decl_id = lua_decl.get_id();
                 analyzer.add_decl(lua_decl);
 
                 let type_decl = LuaTypeDecl::new(
@@ -374,11 +366,17 @@ pub fn analyze_call_expr(analyzer: &mut DeclAnalyzer, expr: LuaCallExpr) -> Opti
                     .get_type_index_mut()
                     .add_type_decl(file_id, type_decl);
 
-                bind_type(
-                    analyzer.db,
-                    lua_decl_id.into(),
-                    LuaTypeCache::DocType(LuaType::Def(type_decl_id.clone())),
-                );
+                if let Some(stat) = expr.get_parent::<LuaAssignStat>() {
+                    let (vars, _value_exprs) = stat.get_var_and_expr_list();
+                    if let Some(LuaVarExpr::NameExpr(name)) = vars.iter().next() {
+                        let assign_decl = LuaDeclId::new(analyzer.get_file_id(), name.get_position());
+                        bind_type(
+                            analyzer.db,
+                            assign_decl.into(),
+                            LuaTypeCache::DocType(LuaType::Def(type_decl_id.clone())),
+                        );
+                    }
+                }
             }
         }
     }
