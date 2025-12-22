@@ -344,12 +344,13 @@ pub fn analyze_call_expr(analyzer: &mut DeclAnalyzer, expr: LuaCallExpr) -> Opti
                 let lua_decl = LuaDecl::new(
                     &class_name,
                     file_id,
-                    string_token.get_range(),
+                    expr.get_prefix_expr().unwrap().get_range(),
                     LuaDeclExtra::Global {
                         kind: LuaSyntaxKind::LiteralExpr.into(),
                     },
                     Some(expr.get_syntax_id())
                 );
+                let lua_decl_id = lua_decl.get_id();
                 analyzer.add_decl(lua_decl);
 
                 let type_decl = LuaTypeDecl::new(
@@ -364,7 +365,13 @@ pub fn analyze_call_expr(analyzer: &mut DeclAnalyzer, expr: LuaCallExpr) -> Opti
                 analyzer
                     .db
                     .get_type_index_mut()
-                    .add_type_decl(file_id, type_decl);
+                    .add_type_decl(file_id, type_decl.clone());
+
+                bind_type(
+                    analyzer.db,
+                    lua_decl_id.into(),
+                    LuaTypeCache::DocType(LuaType::Def(type_decl_id.clone())),
+                );
 
                 if let Some(stat) = expr.get_parent::<LuaAssignStat>() {
                     let (vars, _value_exprs) = stat.get_var_and_expr_list();
@@ -376,6 +383,24 @@ pub fn analyze_call_expr(analyzer: &mut DeclAnalyzer, expr: LuaCallExpr) -> Opti
                             LuaTypeCache::DocType(LuaType::Def(type_decl_id.clone())),
                         );
                     }
+                } else {
+                    let lua_decl = LuaDecl::new(
+                        &class_name,
+                        file_id,
+                        string_token.get_range(),
+                        LuaDeclExtra::Local {
+                            kind: LuaSyntaxKind::LiteralExpr.into(),
+                            attrib: Some(LocalAttribute::Module),
+                        },
+                        Some(expr.get_syntax_id())
+                    );
+                    let lua_decl_id = lua_decl.get_id();
+                    analyzer.add_decl(lua_decl);
+                    bind_type(
+                        analyzer.db,
+                        lua_decl_id.into(),
+                        LuaTypeCache::DocType(LuaType::Def(type_decl_id.clone())),
+                    );
                 }
             }
         }

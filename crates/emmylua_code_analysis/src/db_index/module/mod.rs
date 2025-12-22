@@ -536,7 +536,7 @@ impl LuaModuleIndex {
 
     pub fn is_kg_required(&self, file_id: &FileId) -> bool {
         if let Some(module_info) = self.file_module_map.get(&file_id) {
-            self.default_kg_require && !self.force_raw_require_patterns.iter().any(|it| it.is_match(&module_info.full_module_name))
+            module_info.workspace_id != WorkspaceId::STD && self.default_kg_require && !self.force_raw_require_patterns.iter().any(|it| it.is_match(&module_info.full_module_name))
         } else{
             false
         }
