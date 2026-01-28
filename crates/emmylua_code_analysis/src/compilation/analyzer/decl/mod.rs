@@ -4,13 +4,16 @@ mod members;
 mod stats;
 
 use crate::{
+    LuaScope,
     compilation::analyzer::AnalysisPipeline,
     db_index::{DbIndex, LuaScopeKind},
     profile::Profile,
 };
 
 use super::AnalyzeContext;
-use emmylua_parser::{LuaAst, LuaAstNode, LuaChunk, LuaFuncStat, LuaSyntaxKind, LuaVarExpr};
+use emmylua_parser::{
+    LuaAst, LuaAstNode, LuaChunk, LuaExpr, LuaFuncStat, LuaSyntaxKind, LuaVarExpr,
+};
 use rowan::{TextRange, TextSize, WalkEvent};
 
 use crate::{
@@ -153,6 +156,7 @@ pub struct DeclAnalyzer<'a> {
     scopes: Vec<LuaScopeId>,
     is_meta: bool,
     context: &'a mut AnalyzeContext,
+    global_as_fenv: bool,
 }
 
 impl<'a> DeclAnalyzer<'a> {
@@ -162,6 +166,7 @@ impl<'a> DeclAnalyzer<'a> {
         root: LuaChunk,
         context: &'a mut AnalyzeContext,
     ) -> DeclAnalyzer<'a> {
+        let global_as_fenv = context.is_global_as_fenv_file(file_id, db);
         DeclAnalyzer {
             db,
             root,
@@ -169,16 +174,51 @@ impl<'a> DeclAnalyzer<'a> {
             scopes: Vec::new(),
             is_meta: false,
             context,
+            global_as_fenv,
         }
     }
 
     pub fn analyze(&mut self) {
         let root = self.root.clone();
-        for walk_event in root.walk_descendants::<LuaAst>() {
-            match walk_event {
-                WalkEvent::Enter(node) => walk_node_enter(self, node),
-                WalkEvent::Leave(node) => walk_node_leave(self, node),
+        if let Some(block) = root.get_block() {
+            self.create_scope(root.get_range(), LuaScopeKind::Normal);
+
+            if self.is_global_as_fenv() {
+                for stat in block.get_stats() {
+                    match stat {
+                        emmylua_parser::LuaStat::AssignStat(lua_assign_stat) => {
+                            // top level asign define create fenv variable
+                            stats::analyze_assign_stat(self, lua_assign_stat);
+                        }
+                        emmylua_parser::LuaStat::FuncStat(lua_func_stat) => {
+                            // top level function define create fenv function
+                            stats::analyze_func_stat(self, lua_func_stat);
+                        }
+                        _ => {}
+                    }
+                }
             }
+
+            for call_expr in block.descendants::<emmylua_parser::LuaCallExpr>() {
+                if let Some(LuaExpr::NameExpr(lua_name_expr)) = call_expr.get_prefix_expr() {
+                    if let Some(func_name) = lua_name_expr.get_name_text() {
+                        match func_name.as_str() {
+                            "DefineClass" | "DefineComponent" => {}
+                            "DefineEntity" | "DefineSpace" => {}
+                            _ => {}
+                        }
+                    }
+                }
+            }
+
+            for walk_event in block.walk_descendants::<LuaAst>() {
+                match walk_event {
+                    WalkEvent::Enter(node) => walk_node_enter(self, node),
+                    WalkEvent::Leave(node) => walk_node_leave(self, node),
+                }
+            }
+
+            self.pop_scope();
         }
     }
 
@@ -186,8 +226,16 @@ impl<'a> DeclAnalyzer<'a> {
         self.decl.file_id()
     }
 
+    pub fn is_global_as_fenv(&self) -> bool {
+        self.global_as_fenv
+    }
+
     pub fn get_decl_tree(self) -> LuaDeclarationTree {
         self.decl
+    }
+
+    pub fn root_scope(&self) -> Option<&LuaScope> {
+        self.decl.get_root_scope()
     }
 
     pub fn create_scope(&mut self, range: TextRange, kind: LuaScopeKind) {
@@ -203,19 +251,15 @@ impl<'a> DeclAnalyzer<'a> {
         self.scopes.pop();
     }
 
-    fn add_decl_to_current_scope(&mut self, decl_id: LuaDeclId) {
-        if let Some(scope_id) = self.scopes.last() {
-            self.decl.add_decl_to_scope(*scope_id, decl_id);
-        }
-    }
-
     pub fn add_decl(&mut self, decl: LuaDecl) -> LuaDeclId {
         let is_global = decl.is_global();
         let file_id = decl.get_file_id();
         let name = decl.get_name().to_string();
         let syntax_id = decl.get_syntax_id();
         let id = self.decl.add_decl(decl);
-        self.add_decl_to_current_scope(id);
+        if let Some(scope_id) = self.scopes.last() {
+            self.decl.add_decl_to_scope(*scope_id, id);
+        }
 
         if is_global {
             self.db.get_global_index_mut().add_global_decl(&name, id);
@@ -229,7 +273,21 @@ impl<'a> DeclAnalyzer<'a> {
     }
 
     pub fn find_decl(&self, name: &str, position: TextSize) -> Option<&LuaDecl> {
-        self.decl.find_local_decl(name, position)
+        let local_decl = self.decl.find_local_decl(name, position);
+        if local_decl.is_some() {
+            return local_decl;
+        }
+        self.root_scope()
+            .map(|it| {
+                let root_range = it.get_range();
+                if !root_range.is_empty() {
+                    self.decl
+                        .find_local_decl(name, root_range.end() - TextSize::from(1))
+                } else {
+                    None
+                }
+            })
+            .flatten()
     }
 }
 

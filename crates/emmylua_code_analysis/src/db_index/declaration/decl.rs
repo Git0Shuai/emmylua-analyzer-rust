@@ -32,6 +32,14 @@ pub enum LuaDeclExtra {
     Global {
         kind: LuaKind,
     },
+    // file is sandbox required. global decl is fevn decl
+    Fenv {
+        kind: LuaKind,
+    },
+    // file is sandbox required, DefineClass/DefineEntity/DefineXXX creates both global decl and fenv decl
+    GlobalFenv {
+        kind: LuaKind,
+    },
 }
 
 impl LuaDecl {
@@ -79,6 +87,8 @@ impl LuaDecl {
             }
             LuaDeclExtra::ImplicitSelf { kind } => LuaSyntaxId::new(kind, self.range),
             LuaDeclExtra::Global { kind, .. } => LuaSyntaxId::new(kind, self.range),
+            LuaDeclExtra::Fenv { kind } => LuaSyntaxId::new(kind, self.range),
+            LuaDeclExtra::GlobalFenv { kind } => LuaSyntaxId::new(kind, self.range),
         }
     }
 
@@ -97,12 +107,22 @@ impl LuaDecl {
         matches!(&self.extra, LuaDeclExtra::Param { .. })
     }
 
-    pub fn is_global(&self) -> bool {
-        matches!(&self.extra, LuaDeclExtra::Global { .. })
-    }
-
     pub fn is_implicit_self(&self) -> bool {
         matches!(&self.extra, LuaDeclExtra::ImplicitSelf { .. })
+    }
+
+    pub fn is_global(&self) -> bool {
+        matches!(
+            &self.extra,
+            LuaDeclExtra::Global { .. } | LuaDeclExtra::GlobalFenv { .. }
+        )
+    }
+
+    pub fn is_fenv(&self) -> bool {
+        matches!(
+            &self.extra,
+            LuaDeclExtra::Fenv { .. } | LuaDeclExtra::GlobalFenv { .. }
+        )
     }
 }
 

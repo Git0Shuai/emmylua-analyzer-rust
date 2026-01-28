@@ -10,6 +10,24 @@ use super::{LuaAnalyzer, LuaReturnPoint, func_body::analyze_func_body_returns};
 pub fn analyze_chunk_return(analyzer: &mut LuaAnalyzer, chunk: LuaChunk) -> Option<()> {
     let block = chunk.get_block()?;
     let return_exprs = analyze_func_body_returns(block);
+    if analyzer.is_global_as_fenv() {
+        if return_exprs.is_empty()
+            || return_exprs
+                .iter()
+                .all(|it| matches!(it, LuaReturnPoint::Nil | LuaReturnPoint::Error))
+        {
+            let module_info = analyzer
+                .db
+                .get_module_index_mut()
+                .get_module_mut(analyzer.file_id)?;
+
+            module_info.export_type = Some(LuaType::FileEnv(analyzer.file_id));
+            module_info.semantic_id = Some(LuaSemanticDeclId::FileEnv(analyzer.file_id));
+
+            return Some(());
+        }
+    }
+
     for point in return_exprs {
         if let LuaReturnPoint::Expr(expr) = point {
             let expr_type = match analyzer.infer_expr(&expr) {

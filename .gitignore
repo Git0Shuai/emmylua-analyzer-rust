@@ -3,6 +3,7 @@
 .cursor
 dhat-heap.json
 .claude
+.opencode
 
 # MCP, 用于为AI提供lsp上下文
 .serena

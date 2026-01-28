@@ -64,6 +64,7 @@ pub enum LuaType {
     ConstTplRef(Arc<GenericTpl>),
     Language(ArcIntern<SmolStr>),
     ModuleRef(FileId),
+    FileEnv(FileId),
     DocAttribute(Arc<LuaAttributeType>),
     Conditional(Arc<LuaConditionalType>),
     ConditionalInfer(ArcIntern<SmolStr>),
@@ -210,16 +211,17 @@ impl Hash for LuaType {
             }
             LuaType::Language(a) => (47, a).hash(state),
             LuaType::ModuleRef(a) => (48, a).hash(state),
+            LuaType::FileEnv(a) => (49, a).hash(state),
             LuaType::Conditional(a) => {
                 let ptr = Arc::as_ptr(a);
-                (49, ptr).hash(state)
+                (50, ptr).hash(state)
             }
-            LuaType::ConditionalInfer(a) => (50, a).hash(state),
+            LuaType::ConditionalInfer(a) => (51, a).hash(state),
             LuaType::Mapped(a) => {
                 let ptr = Arc::as_ptr(a);
-                (51, ptr).hash(state)
+                (52, ptr).hash(state)
             }
-            LuaType::DocAttribute(a) => (52, a).hash(state),
+            LuaType::DocAttribute(a) => (53, a).hash(state),
         }
     }
 }

@@ -142,6 +142,34 @@ fn find_members_guard(
 
             None
         }
+        LuaType::FileEnv(file_id) => {
+            let decl_tree = db.get_decl_index().get_decl_tree(file_id)?;
+            let mut members = Vec::new();
+            for decl in decl_tree.get_decls().values() {
+                if decl.is_fenv() {
+                    let member_key = LuaMemberKey::Name(decl.get_name().into());
+                    if should_include_member(&member_key, filter) {
+                        let raw_type = db
+                            .get_type_index()
+                            .get_type_cache(&decl.get_id().into())
+                            .map(|t| t.as_type().clone())
+                            .unwrap_or(LuaType::Unknown);
+                        members.push(LuaMemberInfo {
+                            property_owner_id: Some(LuaSemanticDeclId::LuaDecl(decl.get_id())),
+                            key: member_key,
+                            typ: ctx.instantiate_type(db, &raw_type),
+                            feature: None,
+                            overload_index: None,
+                        });
+
+                        if should_stop_collecting(members.len(), filter) {
+                            break;
+                        }
+                    }
+                }
+            }
+            Some(members)
+        }
         _ => None,
     }
 }

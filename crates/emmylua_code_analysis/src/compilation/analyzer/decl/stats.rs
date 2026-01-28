@@ -90,15 +90,17 @@ pub fn analyze_assign_stat(analyzer: &mut DeclAnalyzer, stat: LuaAssignStat) -> 
                         .get_reference_index_mut()
                         .add_decl_reference(decl_id, file_id, range, true);
                 } else {
-                    let decl = LuaDecl::new(
-                        name,
-                        file_id,
-                        range,
+                    let decl_extra = if analyzer.is_global_as_fenv() {
+                        LuaDeclExtra::Fenv {
+                            kind: LuaSyntaxKind::NameExpr.into(),
+                        }
+                    } else {
                         LuaDeclExtra::Global {
                             kind: LuaSyntaxKind::NameExpr.into(),
-                        },
-                        value_expr_id,
-                    );
+                        }
+                    };
+
+                    let decl = LuaDecl::new(name, file_id, range, decl_extra, value_expr_id);
 
                     analyzer.add_decl(decl);
                 }
@@ -240,15 +242,17 @@ pub fn analyze_func_stat(analyzer: &mut DeclAnalyzer, stat: LuaFuncStat) -> Opti
             let name = name_token.get_name_text();
             let range = name_token.get_range();
             if analyzer.find_decl(name, position).is_none() || analyzer.is_meta {
-                let decl = LuaDecl::new(
-                    name,
-                    file_id,
-                    range,
+                let decl_extra = if analyzer.is_global_as_fenv() {
+                    LuaDeclExtra::Fenv {
+                        kind: LuaSyntaxKind::NameExpr.into(),
+                    }
+                } else {
                     LuaDeclExtra::Global {
                         kind: LuaSyntaxKind::NameExpr.into(),
-                    },
-                    None,
-                );
+                    }
+                };
+
+                let decl = LuaDecl::new(name, file_id, range, decl_extra, None);
 
                 let decl_id = analyzer.add_decl(decl);
                 LuaSemanticDeclId::LuaDecl(decl_id)

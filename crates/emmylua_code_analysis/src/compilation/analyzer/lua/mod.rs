@@ -95,6 +95,7 @@ struct LuaAnalyzer<'a> {
     file_id: FileId,
     db: &'a mut DbIndex,
     context: &'a mut AnalyzeContext,
+    global_as_fenv: bool,
 }
 
 impl LuaAnalyzer<'_> {
@@ -103,16 +104,22 @@ impl LuaAnalyzer<'_> {
         file_id: FileId,
         context: &'a mut AnalyzeContext,
     ) -> LuaAnalyzer<'a> {
+        let global_as_fenv = context.is_global_as_fenv_file(file_id, db);
         LuaAnalyzer {
             file_id,
             db,
             context,
+            global_as_fenv,
         }
     }
 
     #[allow(unused)]
     pub fn get_emmyrc(&self) -> &Emmyrc {
         self.db.get_emmyrc()
+    }
+
+    pub fn is_global_as_fenv(&self) -> bool {
+        self.global_as_fenv
     }
 }
 

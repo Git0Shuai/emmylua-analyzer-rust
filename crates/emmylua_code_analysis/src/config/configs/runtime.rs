@@ -16,6 +16,12 @@ pub struct EmmyrcRuntime {
     /// Functions that like require.
     pub require_like_function: Vec<String>,
     #[serde(default)]
+    /// Global var as file env var
+    pub global_as_fenv: bool,
+    #[serde(default)]
+    /// Module globs that always treat global as global, ignore `global_as_fenv = true`
+    pub global_as_fenv_exceptions: Vec<String>,
+    #[serde(default)]
     /// Framework versions.
     pub framework_versions: Vec<String>,
     #[serde(default)]

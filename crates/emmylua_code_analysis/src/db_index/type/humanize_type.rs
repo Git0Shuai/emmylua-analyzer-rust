@@ -146,6 +146,13 @@ pub fn humanize_type(db: &DbIndex, ty: &LuaType, level: RenderLevel) -> String {
                 "module 'unknown'".to_string()
             }
         }
+        LuaType::FileEnv(file_id) => {
+            if let Some(module_info) = db.get_module_index().get_module(*file_id) {
+                format!("FENV[{}]", module_info.name)
+            } else {
+                "FENV[unknown]".to_string()
+            }
+        }
         _ => "unknown".to_string(),
     }
 }

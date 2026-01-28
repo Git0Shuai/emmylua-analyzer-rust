@@ -4,9 +4,9 @@ use emmylua_parser::{
 };
 
 use crate::{
-    DbIndex, LuaDeclId, LuaDeclOrMemberId, LuaInferCache, LuaInstanceType, LuaIntersectionType,
-    LuaMemberId, LuaMemberKey, LuaMemberOwner, LuaSemanticDeclId, LuaType, LuaTypeCache,
-    LuaTypeDeclId, LuaUnionType, TypeOps,
+    DbIndex, FileId, LuaDeclId, LuaDeclOrMemberId, LuaInferCache, LuaInstanceType,
+    LuaIntersectionType, LuaMemberId, LuaMemberKey, LuaMemberOwner, LuaSemanticDeclId, LuaType,
+    LuaTypeCache, LuaTypeDeclId, LuaUnionType, TypeOps,
     semantic::{
         infer::find_self_decl_or_member_id, member::get_buildin_type_map_type_id,
         semantic_info::resolve_global_decl_id,
@@ -159,7 +159,7 @@ fn get_name_decl_id(
 
     if let Some(decl_id) = decl_id {
         let decl = db.get_decl_index().get_decl(&decl_id)?;
-        if decl.is_local() {
+        if decl.is_local() || decl.is_fenv() {
             return Some(decl_id);
         }
     }
@@ -234,6 +234,7 @@ fn infer_member_semantic_decl_by_member_key(
     semantic_guard: SemanticDeclGuard,
 ) -> Option<LuaSemanticDeclId> {
     match &prefix_type {
+        LuaType::FileEnv(file_id) => infer_fenv_member_semantic_decl(db, file_id, member_key),
         LuaType::TableConst(id) => {
             let owner = LuaMemberOwner::Element(id.clone());
             infer_table_member_semantic_decl(db, owner, member_key)
@@ -307,6 +308,31 @@ fn infer_member_semantic_decl_by_member_key(
         ),
         _ => None,
     }
+}
+
+fn infer_fenv_member_semantic_decl(
+    db: &DbIndex,
+    file_id: &FileId,
+    member_key: &LuaMemberKey,
+) -> Option<LuaSemanticDeclId> {
+    db.get_decl_index()
+        .get_decl_tree(file_id)
+        .map(|decl_tree| {
+            for decl in decl_tree.get_decls().values().filter(|it| it.is_fenv()) {
+                match member_key {
+                    LuaMemberKey::Name(name) => {
+                        if decl.get_name() == name {
+                            return Some(LuaSemanticDeclId::LuaDecl(decl.get_id()));
+                        }
+                    }
+                    LuaMemberKey::Integer(_) => continue,
+                    LuaMemberKey::ExprType(_) => continue,
+                    LuaMemberKey::None => continue,
+                }
+            }
+            None
+        })
+        .flatten()
 }
 
 fn infer_table_member_semantic_decl(

@@ -70,24 +70,21 @@ impl LuaDeclarationTree {
     }
 
     fn find_scope(&self, position: TextSize) -> Option<&LuaScope> {
-        if self.scopes.is_empty() {
-            return None;
-        }
         let mut scope = self.scopes.first()?;
 
         loop {
-            let child_scope = scope
+            let Some(child_scope) = scope
                 .get_children()
                 .iter()
                 .filter_map(|child| match child {
                     ScopeOrDeclId::Scope(child_id) => self.scopes.get(child_id.id as usize),
                     ScopeOrDeclId::Decl(_) => None,
                 })
-                .find(|child_scope| child_scope.get_range().contains(position));
-            if child_scope.is_none() {
+                .find(|child_scope| child_scope.get_range().contains(position))
+            else {
                 break;
-            }
-            scope = child_scope?;
+            };
+            scope = child_scope;
         }
 
         Some(scope)

@@ -210,6 +210,7 @@ pub fn infer_member_by_member_key(
 
             Err(InferFailReason::FieldNotFound)
         }
+        LuaType::FileEnv(file_id) => infer_file_env_member(db, cache, *file_id, index_expr),
         _ => Err(InferFailReason::FieldNotFound),
     }
 }
@@ -1194,4 +1195,41 @@ fn infer_tpl_ref_member(
     )
     .ok_or(InferFailReason::None)?;
     infer_member_by_member_key(db, cache, &extend_type, index_expr.clone(), infer_guard)
+}
+
+fn infer_file_env_member(
+    db: &DbIndex,
+    cache: &mut LuaInferCache,
+    file_id: crate::FileId,
+    index_expr: LuaIndexMemberExpr,
+) -> InferResult {
+    let decl_tree = db
+        .get_decl_index()
+        .get_decl_tree(&file_id)
+        .ok_or(InferFailReason::None)?;
+
+    let index_key = index_expr.get_index_key().ok_or(InferFailReason::None)?;
+    let member_key = LuaMemberKey::from_index_key(db, cache, &index_key)?;
+
+    for decl in decl_tree.get_decls().values() {
+        if decl.is_fenv() {
+            let decl_name = decl.get_name();
+            match &member_key {
+                LuaMemberKey::Name(name) => {
+                    if decl_name == name {
+                        return Ok(db
+                            .get_type_index()
+                            .get_type_cache(&decl.get_id().into())
+                            .map(|it| it.as_type().clone())
+                            .unwrap_or(LuaType::Unknown));
+                    }
+                }
+                LuaMemberKey::Integer(_) => continue,
+                LuaMemberKey::ExprType(_) => continue,
+                LuaMemberKey::None => continue,
+            }
+        }
+    }
+
+    Err(InferFailReason::FieldNotFound)
 }

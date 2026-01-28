@@ -17,33 +17,30 @@ pub fn analyze_name_expr(analyzer: &mut DeclAnalyzer, expr: LuaNameExpr) -> Opti
     let name_token = expr.get_name_token()?;
     let name = name_token.get_name_text();
     let position = name_token.get_position();
-    let range = name_token.get_range();
-    let file_id = analyzer.get_file_id();
-    let decl_id = LuaDeclId::new(file_id, position);
-    let (decl_id, is_local) = if analyzer.decl.get_decl(&decl_id).is_some() {
-        (Some(decl_id), false)
-    } else if let Some(decl) = analyzer.find_decl(name, position) {
-        if decl.is_local() {
-            // reference local variable
-            (Some(decl.get_id()), true)
-        } else {
+    let (decl_id, is_global) = if let Some(decl) = analyzer.find_decl(name, position) {
+        if decl.is_global() || decl.is_fenv() {
             if decl.get_position() == position {
-                return Some(());
+                return None;
             }
             // reference in filed global variable
+            (Some(decl.get_id()), decl.is_global())
+        } else {
+            // reference local variable
             (Some(decl.get_id()), false)
         }
     } else {
-        (None, false)
+        return None;
     };
 
+    let range = name_token.get_range();
+    let file_id = analyzer.get_file_id();
     let reference_index = analyzer.db.get_reference_index_mut();
 
     if let Some(id) = decl_id {
         reference_index.add_decl_reference(id, file_id, range, false);
     }
 
-    if !is_local {
+    if is_global {
         reference_index.add_global_reference(name, file_id, expr.get_syntax_id());
     }
 

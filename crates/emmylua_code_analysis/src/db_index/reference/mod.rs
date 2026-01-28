@@ -132,22 +132,10 @@ impl LuaReferenceIndex {
         name: &str,
         file_id: FileId,
     ) -> Option<Vec<LuaSyntaxId>> {
-        let results = self
-            .global_references
+        self.global_references
             .get(name)?
-            .iter()
-            .filter_map(|(source_file_id, syntax_ids)| {
-                if file_id == *source_file_id {
-                    Some(syntax_ids.iter())
-                } else {
-                    None
-                }
-            })
-            .flatten()
-            .copied()
-            .collect();
-
-        Some(results)
+            .get(&file_id)
+            .map(|it| it.iter().copied().collect())
     }
 
     pub fn get_global_references(&self, name: &str) -> Option<Vec<InFiled<LuaSyntaxId>>> {

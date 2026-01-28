@@ -180,6 +180,7 @@ impl LuaModuleIndex {
             workspace_id,
             semantic_id: None,
             is_meta: false,
+            global_as_fenv: false,
         };
 
         self.file_module_map.insert(file_id, module_info);

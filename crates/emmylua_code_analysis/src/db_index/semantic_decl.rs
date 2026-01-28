@@ -8,6 +8,7 @@ pub enum LuaSemanticDeclId {
     Member(LuaMemberId),
     LuaDecl(LuaDeclId),
     Signature(LuaSignatureId),
+    FileEnv(FileId),
     // Multi(Box<Vec<LuaSemanticDeclId>>),
 }
 
@@ -35,6 +36,12 @@ impl From<LuaSignatureId> for LuaSemanticDeclId {
     }
 }
 
+impl From<FileId> for LuaSemanticDeclId {
+    fn from(file_id: FileId) -> Self {
+        LuaSemanticDeclId::FileEnv(file_id)
+    }
+}
+
 impl LuaSemanticDeclId {
     pub fn get_file_id(&self) -> Option<FileId> {
         match self {
@@ -42,6 +49,7 @@ impl LuaSemanticDeclId {
             LuaSemanticDeclId::Member(id) => Some(id.file_id),
             LuaSemanticDeclId::LuaDecl(id) => Some(id.file_id),
             LuaSemanticDeclId::Signature(id) => Some(id.get_file_id()),
+            LuaSemanticDeclId::FileEnv(id) => Some(*id),
         }
     }
 }

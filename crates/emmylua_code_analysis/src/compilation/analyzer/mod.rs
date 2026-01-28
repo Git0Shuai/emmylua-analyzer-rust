@@ -17,6 +17,7 @@ use crate::{
 use emmylua_parser::LuaChunk;
 use infer_cache_manager::InferCacheManager;
 use unresolve::UnResolve;
+use wax::Pattern;
 
 pub fn analyze(db: &mut DbIndex, need_analyzed_files: Vec<InFiled<LuaChunk>>, config: Arc<Emmyrc>) {
     if need_analyzed_files.is_empty() {
@@ -148,6 +149,24 @@ impl AnalyzeContext {
 
     pub fn add_tree_chunk(&mut self, tree: InFiled<LuaChunk>) {
         self.tree_list.push(tree);
+    }
+
+    pub fn is_global_as_fenv_file(&self, file_id: FileId, db: &DbIndex) -> bool {
+        if self.config.runtime.global_as_fenv {
+            db.get_vfs().get_file_path(&file_id).map_or(true, |path| {
+                let is_exception = wax::any(
+                    self.config
+                        .runtime
+                        .global_as_fenv_exceptions
+                        .iter()
+                        .map(|it| it.as_ref()),
+                )
+                .map_or(false, |globs| globs.is_match(path.as_path()));
+                !is_exception
+            })
+        } else {
+            false
+        }
     }
 
     pub fn add_unresolve(&mut self, un_resolve: UnResolve, reason: InferFailReason) {

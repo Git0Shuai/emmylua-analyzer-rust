@@ -180,8 +180,7 @@ fn get_var_owner(analyzer: &mut LuaAnalyzer, var: LuaVarExpr) -> LuaTypeOwner {
     match var {
         LuaVarExpr::NameExpr(var_name) => {
             let position = var_name.get_position();
-            let decl_id = LuaDeclId::new(file_id, position);
-            LuaTypeOwner::Decl(decl_id)
+            LuaDeclId::new(file_id, position).into()
         }
         LuaVarExpr::IndexExpr(index_expr) => {
             let maybe_decl_id = LuaDeclId::new(file_id, index_expr.get_position());
@@ -194,8 +193,7 @@ fn get_var_owner(analyzer: &mut LuaAnalyzer, var: LuaVarExpr) -> LuaTypeOwner {
                 return LuaTypeOwner::Decl(maybe_decl_id);
             }
 
-            let member_id = LuaMemberId::new(index_expr.get_syntax_id(), file_id);
-            LuaTypeOwner::Member(member_id)
+            LuaMemberId::new(index_expr.get_syntax_id(), file_id).into()
         }
     }
 }

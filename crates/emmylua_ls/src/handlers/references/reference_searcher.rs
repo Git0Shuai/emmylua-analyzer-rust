@@ -54,7 +54,7 @@ pub fn search_decl_references(
         .get_db()
         .get_decl_index()
         .get_decl(&decl_id)?;
-    if decl.is_local() {
+    if decl.is_local() || decl.is_fenv() {
         let decl_refs = semantic_model
             .get_db()
             .get_reference_index()
