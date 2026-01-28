@@ -1,13 +1,16 @@
 use emmylua_parser::{
     LuaAst, LuaAstNode, LuaAstToken, LuaCallExpr, LuaClosureExpr, LuaDocTagCast, LuaExpr,
     LuaFuncStat, LuaIndexExpr, LuaIndexKey, LuaLiteralExpr, LuaLiteralToken, LuaNameExpr,
-    LuaTableExpr, LuaVarExpr, NumberResult,
+    LuaSyntaxKind, LuaTableExpr, LuaVarExpr, NumberResult,
 };
 
 use crate::{
-    FileId, InFiled, InferFailReason, LuaDeclExtra, LuaDeclId, LuaMemberFeature, LuaMemberId,
-    LuaSignatureId,
-    compilation::analyzer::unresolve::UnResolveTableField,
+    FileId, InFiled, InferFailReason, LuaDeclExtra, LuaDeclId, LuaDeclTypeKind, LuaMemberFeature,
+    LuaMemberId, LuaSignatureId, LuaType, LuaTypeCache, LuaTypeDecl, LuaTypeDeclId, LuaTypeFlag,
+    compilation::analyzer::{
+        common::bind_type,
+        unresolve::{UnResolveDefineClass, UnResolveTableField},
+    },
     db_index::{LuaDecl, LuaMember, LuaMemberKey, LuaMemberOwner},
 };
 
@@ -334,6 +337,16 @@ pub fn analyze_literal_expr(analyzer: &mut DeclAnalyzer, expr: LuaLiteralExpr) -
 }
 
 pub fn analyze_call_expr(analyzer: &mut DeclAnalyzer, expr: LuaCallExpr) -> Option<()> {
+    if expr.is_define_class() {
+        analyze_define_class_call(analyzer, expr);
+        return Some(());
+    }
+
+    if expr.is_define_entity() {
+        analyze_define_entity_call(analyzer, expr);
+        return Some(());
+    }
+
     if expr.is_require() {
         let args = expr.get_args_list()?;
         if let Some(LuaExpr::LiteralExpr(literal_expr)) = args.get_args().next()
@@ -347,6 +360,185 @@ pub fn analyze_call_expr(analyzer: &mut DeclAnalyzer, expr: LuaCallExpr) -> Opti
                 .db
                 .get_file_dependencies_index_mut()
                 .add_required_file(file_id, module_file_id);
+        }
+    }
+
+    Some(())
+}
+
+pub fn analyze_define_class_call(
+    analyzer: &mut DeclAnalyzer,
+    call_expr: LuaCallExpr,
+) -> Option<()> {
+    let args = call_expr.get_args_list()?.get_args().collect::<Vec<_>>();
+
+    if args.is_empty() {
+        return None;
+    }
+
+    let class_name = match args.first()? {
+        LuaExpr::LiteralExpr(lit_expr) => match lit_expr.get_literal()? {
+            LuaLiteralToken::String(s) => s.get_value(),
+            _ => return None,
+        },
+        _ => return None,
+    };
+
+    let file_id = analyzer.get_file_id();
+    let range = call_expr.get_range();
+
+    analyzer.db.get_type_index_mut().add_type_decl(
+        file_id,
+        LuaTypeDecl::new(
+            file_id,
+            range,
+            class_name.clone(),
+            LuaDeclTypeKind::Class,
+            LuaTypeFlag::None.into(),
+            LuaTypeDeclId::global(&class_name),
+        ),
+    );
+
+    let decl_extra = if analyzer.is_global_as_fenv() {
+        LuaDeclExtra::GlobalFenv {
+            kind: LuaSyntaxKind::NameExpr.into(),
+        }
+    } else {
+        LuaDeclExtra::Global {
+            kind: LuaSyntaxKind::NameExpr.into(),
+        }
+    };
+
+    let decl = LuaDecl::new(
+        &class_name,
+        file_id,
+        range,
+        decl_extra,
+        Some(call_expr.get_syntax_id()),
+    );
+
+    let decl_id = analyzer.add_decl(decl);
+
+    bind_type(
+        analyzer.db,
+        decl_id.into(),
+        LuaTypeCache::DocType(LuaType::Def(LuaTypeDeclId::global(&class_name))),
+    );
+
+    for base_expr in args.iter().skip(1) {
+        let type_decl_id = LuaTypeDeclId::global(&class_name);
+        analyzer.context.add_unresolve(
+            UnResolveDefineClass {
+                file_id,
+                type_decl_id,
+                base_expr: base_expr.clone(),
+                is_comp: false,
+            }
+            .into(),
+            InferFailReason::UnResolveExpr(InFiled::new(file_id, base_expr.clone())),
+        );
+    }
+
+    Some(())
+}
+
+fn analyze_define_entity_call(analyzer: &mut DeclAnalyzer, call_expr: LuaCallExpr) -> Option<()> {
+    let args = call_expr.get_args_list()?.get_args().collect::<Vec<_>>();
+
+    if args.is_empty() {
+        return None;
+    }
+
+    let class_name = match args.first()? {
+        LuaExpr::LiteralExpr(lit_expr) => match lit_expr.get_literal()? {
+            LuaLiteralToken::String(s) => s.get_value(),
+            _ => return None,
+        },
+        _ => return None,
+    };
+
+    let file_id = analyzer.get_file_id();
+    let range = call_expr.get_range();
+
+    analyzer.db.get_type_index_mut().add_type_decl(
+        file_id,
+        LuaTypeDecl::new(
+            file_id,
+            range,
+            class_name.clone(),
+            LuaDeclTypeKind::Class,
+            LuaTypeFlag::None.into(),
+            LuaTypeDeclId::global(&class_name),
+        ),
+    );
+
+    let decl_extra = if analyzer.is_global_as_fenv() {
+        LuaDeclExtra::GlobalFenv {
+            kind: LuaSyntaxKind::NameExpr.into(),
+        }
+    } else {
+        LuaDeclExtra::Global {
+            kind: LuaSyntaxKind::NameExpr.into(),
+        }
+    };
+
+    let decl = LuaDecl::new(
+        &class_name,
+        file_id,
+        range,
+        decl_extra,
+        Some(call_expr.get_syntax_id()),
+    );
+
+    let decl_id = analyzer.add_decl(decl);
+
+    bind_type(
+        analyzer.db,
+        decl_id.into(),
+        LuaTypeCache::DocType(LuaType::Def(LuaTypeDeclId::global(&class_name))),
+    );
+
+    if args.len() >= 2 {
+        if let LuaExpr::TableExpr(base_list_expr) = &args[1]
+            && base_list_expr.is_array()
+        {
+            for field in base_list_expr.get_fields() {
+                if let Some(base_expr) = field.get_value_expr() {
+                    let type_decl_id = LuaTypeDeclId::global(&class_name);
+                    analyzer.context.add_unresolve(
+                        UnResolveDefineClass {
+                            file_id,
+                            type_decl_id,
+                            base_expr: base_expr.clone(),
+                            is_comp: false,
+                        }
+                        .into(),
+                        InferFailReason::UnResolveExpr(InFiled::new(file_id, base_expr.clone())),
+                    );
+                }
+            }
+        }
+    }
+
+    if args.len() >= 3 {
+        if let LuaExpr::TableExpr(comp_list_expr) = &args[2]
+            && comp_list_expr.is_array()
+        {
+            for field in comp_list_expr.get_fields() {
+                if let Some(comp_expr) = field.get_value_expr() {
+                    let type_decl_id = LuaTypeDeclId::global(&class_name);
+                    analyzer.context.add_unresolve(
+                        UnResolveDefineClass {
+                            file_id,
+                            type_decl_id,
+                            base_expr: comp_expr.clone(),
+                            is_comp: true,
+                        }
+                        .into(),
+                        InferFailReason::UnResolveExpr(InFiled::new(file_id, comp_expr.clone())),
+                    );
+                }
+            }
         }
     }
 

@@ -153,7 +153,7 @@ impl AnalyzeContext {
 
     pub fn is_global_as_fenv_file(&self, file_id: FileId, db: &DbIndex) -> bool {
         if self.config.runtime.global_as_fenv {
-            db.get_vfs().get_file_path(&file_id).map_or(true, |path| {
+            db.get_vfs().get_file_path(&file_id).is_none_or(|path| {
                 let is_exception = wax::any(
                     self.config
                         .runtime
@@ -161,7 +161,7 @@ impl AnalyzeContext {
                         .iter()
                         .map(|it| it.as_ref()),
                 )
-                .map_or(false, |globs| globs.is_match(path.as_path()));
+                .is_ok_and(|globs| globs.is_match(path.as_path()));
                 !is_exception
             })
         } else {

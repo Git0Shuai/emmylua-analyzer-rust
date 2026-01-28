@@ -11,7 +11,7 @@ use crate::{
     compilation::analyzer::{
         common::{add_member, bind_type},
         lua::{analyze_return_point, infer_for_range_iter_expr_func},
-        unresolve::UnResolveConstructor,
+        unresolve::{UnResolveConstructor, UnResolveDefineClass},
     },
     db_index::{DbIndex, LuaMemberOwner, LuaType},
     find_members_with_key,
@@ -430,4 +430,26 @@ fn get_constructor_target_type(
     }
 
     None
+}
+
+pub fn try_resolve_define_class(
+    db: &mut DbIndex,
+    cache: &mut LuaInferCache,
+    unresolve: &mut UnResolveDefineClass,
+) -> Result<(), InferFailReason> {
+    let file_id = unresolve.file_id;
+
+    let base_type = infer_expr(db, cache, unresolve.base_expr.clone())?;
+    if !base_type.is_unknown() {
+        if let LuaType::Ref(comp_ty_decl_id) | LuaType::Def(comp_ty_decl_id) = &base_type
+            && unresolve.is_comp
+        {
+            db.get_type_index_mut()
+                .add_comp_to_entity(comp_ty_decl_id.clone(), unresolve.type_decl_id.clone())
+        }
+        db.get_type_index_mut()
+            .add_super_type(unresolve.type_decl_id.clone(), file_id, base_type);
+    }
+
+    Ok(())
 }

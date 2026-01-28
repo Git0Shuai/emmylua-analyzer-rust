@@ -426,6 +426,28 @@ impl LuaCallExpr {
         self.syntax().kind() == LuaSyntaxKind::SetmetatableCallExpr.into()
     }
 
+    pub fn is_define_class(&self) -> bool {
+        if let Some(LuaExpr::NameExpr(name_expr)) = self.get_prefix_expr() {
+            matches!(
+                name_expr.get_name_text().as_deref(),
+                Some("DefineClass" | "DefineComponent")
+            )
+        } else {
+            false
+        }
+    }
+
+    pub fn is_define_entity(&self) -> bool {
+        if let Some(LuaExpr::NameExpr(name_expr)) = self.get_prefix_expr() {
+            matches!(
+                name_expr.get_name_text().as_deref(),
+                Some("DefineEntity" | "DefineSpace")
+            )
+        } else {
+            false
+        }
+    }
+
     pub fn get_call_generic_type_list(&self) -> Option<LuaDocTypeList> {
         let mut current_node = self.syntax().first_child()?.next_sibling();
 

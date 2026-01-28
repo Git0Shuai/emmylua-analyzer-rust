@@ -22,9 +22,11 @@ use crate::{
     },
 };
 use crate::{build_self_type, infer_self_type, instantiate_func_generic, semantic::infer_expr};
+use infer_define_class::infer_define_class_call;
 use infer_require::infer_require_call;
 use infer_setmetatable::infer_setmetatable_call;
 
+mod infer_define_class;
 mod infer_require;
 mod infer_setmetatable;
 
@@ -606,7 +608,9 @@ pub fn infer_call_expr(
     cache: &mut LuaInferCache,
     call_expr: LuaCallExpr,
 ) -> InferResult {
-    if call_expr.is_require() {
+    if call_expr.is_define_class() || call_expr.is_define_entity() {
+        return infer_define_class_call(db, cache, call_expr);
+    } else if call_expr.is_require() {
         return infer_require_call(db, cache, call_expr);
     } else if call_expr.is_setmetatable() {
         return infer_setmetatable_call(db, cache, call_expr);

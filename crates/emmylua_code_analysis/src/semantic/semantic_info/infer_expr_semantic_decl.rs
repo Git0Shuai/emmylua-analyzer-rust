@@ -317,7 +317,7 @@ fn infer_fenv_member_semantic_decl(
 ) -> Option<LuaSemanticDeclId> {
     db.get_decl_index()
         .get_decl_tree(file_id)
-        .map(|decl_tree| {
+        .and_then(|decl_tree| {
             for decl in decl_tree.get_decls().values().filter(|it| it.is_fenv()) {
                 match member_key {
                     LuaMemberKey::Name(name) => {
@@ -332,7 +332,6 @@ fn infer_fenv_member_semantic_decl(
             }
             None
         })
-        .flatten()
 }
 
 fn infer_table_member_semantic_decl(

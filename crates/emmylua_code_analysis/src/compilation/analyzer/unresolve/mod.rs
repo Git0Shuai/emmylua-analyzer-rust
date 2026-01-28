@@ -6,7 +6,7 @@ mod resolve_closure;
 use std::collections::HashMap;
 
 use crate::{
-    FileId, InferFailReason, LuaMemberFeature, LuaSemanticDeclId,
+    FileId, InferFailReason, LuaMemberFeature, LuaSemanticDeclId, LuaTypeDeclId,
     compilation::analyzer::{AnalysisPipeline, unresolve::resolve::try_resolve_constructor},
     db_index::{DbIndex, LuaDeclId, LuaMemberId, LuaSignatureId},
     profile::Profile,
@@ -16,8 +16,8 @@ use emmylua_parser::{
     LuaAssignStat, LuaCallExpr, LuaExpr, LuaFuncStat, LuaNameToken, LuaTableExpr, LuaTableField,
 };
 use resolve::{
-    try_resolve_decl, try_resolve_iter_var, try_resolve_member, try_resolve_module,
-    try_resolve_module_ref, try_resolve_return_point, try_resolve_table_field,
+    try_resolve_decl, try_resolve_define_class, try_resolve_iter_var, try_resolve_member,
+    try_resolve_module, try_resolve_module_ref, try_resolve_return_point, try_resolve_table_field,
 };
 use resolve_closure::{
     try_resolve_call_closure_params, try_resolve_closure_parent_params, try_resolve_closure_return,
@@ -204,6 +204,9 @@ fn try_resolve(
                     UnResolve::ClassCtor(un_resolve_constructor) => {
                         try_resolve_constructor(db, cache, un_resolve_constructor)
                     }
+                    UnResolve::DefineClass(un_resolve_define_class) => {
+                        try_resolve_define_class(db, cache, un_resolve_define_class)
+                    }
                 };
 
                 match resolve_result {
@@ -264,6 +267,7 @@ pub enum UnResolve {
     ModuleRef(Box<UnResolveModuleRef>),
     TableField(Box<UnResolveTableField>),
     ClassCtor(Box<UnResolveConstructor>),
+    DefineClass(Box<UnResolveDefineClass>),
 }
 
 #[allow(dead_code)]
@@ -287,6 +291,9 @@ impl UnResolve {
             UnResolve::TableField(un_resolve_table_field) => Some(un_resolve_table_field.file_id),
             UnResolve::ModuleRef(_) => None,
             UnResolve::ClassCtor(un_resolve_constructor) => Some(un_resolve_constructor.file_id),
+            UnResolve::DefineClass(un_resolve_define_class) => {
+                Some(un_resolve_define_class.file_id)
+            }
         }
     }
 }
@@ -445,5 +452,19 @@ pub struct UnResolveConstructor {
 impl From<UnResolveConstructor> for UnResolve {
     fn from(un_resolve_constructor: UnResolveConstructor) -> Self {
         UnResolve::ClassCtor(Box::new(un_resolve_constructor))
+    }
+}
+
+#[derive(Debug)]
+pub struct UnResolveDefineClass {
+    pub file_id: FileId,
+    pub type_decl_id: LuaTypeDeclId,
+    pub base_expr: LuaExpr,
+    pub is_comp: bool,
+}
+
+impl From<UnResolveDefineClass> for UnResolve {
+    fn from(un_resolve_define_class: UnResolveDefineClass) -> Self {
+        UnResolve::DefineClass(Box::new(un_resolve_define_class))
     }
 }

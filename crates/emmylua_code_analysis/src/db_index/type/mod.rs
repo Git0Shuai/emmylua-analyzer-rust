@@ -28,6 +28,7 @@ pub struct LuaTypeIndex {
     supers: HashMap<LuaTypeDeclId, Vec<InFiled<LuaType>>>,
     types: HashMap<LuaTypeOwner, LuaTypeCache>,
     in_filed_type_owner: HashMap<FileId, HashSet<LuaTypeOwner>>,
+    comp_to_entity: HashMap<LuaTypeDeclId, HashSet<LuaTypeDeclId>>,
 }
 
 impl Default for LuaTypeIndex {
@@ -47,6 +48,7 @@ impl LuaTypeIndex {
             supers: HashMap::new(),
             types: HashMap::new(),
             in_filed_type_owner: HashMap::new(),
+            comp_to_entity: HashMap::new(),
         }
     }
 
@@ -286,6 +288,31 @@ impl LuaTypeIndex {
 
     pub fn get_type_cache(&self, owner: &LuaTypeOwner) -> Option<&LuaTypeCache> {
         self.types.get(owner)
+    }
+
+    pub(crate) fn add_comp_to_entity(
+        &mut self,
+        comp_ty_decl_id: LuaTypeDeclId,
+        entity_ty_decl_id: LuaTypeDeclId,
+    ) {
+        self.comp_to_entity
+            .entry(comp_ty_decl_id)
+            .or_default()
+            .insert(entity_ty_decl_id);
+    }
+
+    pub fn get_real_entity_ty(&self, comp_ty_decl_id: &LuaTypeDeclId) -> Option<LuaType> {
+        self.comp_to_entity
+            .get(comp_ty_decl_id)
+            .map(|it| {
+                let entities_ty = HashSet::from_iter(it.iter().map(|it| LuaType::Ref(it.clone())));
+                if !entities_ty.is_empty() {
+                    Some(LuaUnionType::from_set(entities_ty).into())
+                } else {
+                    None
+                }
+            })
+            .flatten()
     }
 }
 

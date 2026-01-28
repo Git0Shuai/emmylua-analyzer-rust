@@ -48,12 +48,18 @@ fn infer_self(db: &DbIndex, cache: &mut LuaInferCache, name_expr: LuaNameExpr) -
     let decl_or_member_id =
         find_self_decl_or_member_id(db, cache, &name_expr).ok_or(InferFailReason::None)?;
     // LuaDeclOrMemberId::Member(member_id) => find_decl_member_type(db, member_id),
-    infer_expr_narrow_type(
+    let self_ty = infer_expr_narrow_type(
         db,
         cache,
         LuaExpr::NameExpr(name_expr),
         VarRefId::SelfRef(decl_or_member_id),
-    )
+    )?;
+    if let LuaType::Ref(self_ty_decl_id) | LuaType::Def(self_ty_decl_id) = &self_ty {
+        if let Some(entity_ty) = db.get_type_index().get_real_entity_ty(self_ty_decl_id) {
+            return Ok(entity_ty);
+        }
+    }
+    Ok(self_ty)
 }
 
 pub fn get_name_expr_var_ref_id(

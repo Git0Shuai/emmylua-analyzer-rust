@@ -11,9 +11,7 @@ use crate::{
 };
 
 use super::AnalyzeContext;
-use emmylua_parser::{
-    LuaAst, LuaAstNode, LuaChunk, LuaExpr, LuaFuncStat, LuaSyntaxKind, LuaVarExpr,
-};
+use emmylua_parser::{LuaAst, LuaAstNode, LuaChunk, LuaFuncStat, LuaSyntaxKind, LuaVarExpr};
 use rowan::{TextRange, TextSize, WalkEvent};
 
 use crate::{
@@ -199,18 +197,6 @@ impl<'a> DeclAnalyzer<'a> {
                 }
             }
 
-            for call_expr in block.descendants::<emmylua_parser::LuaCallExpr>() {
-                if let Some(LuaExpr::NameExpr(lua_name_expr)) = call_expr.get_prefix_expr() {
-                    if let Some(func_name) = lua_name_expr.get_name_text() {
-                        match func_name.as_str() {
-                            "DefineClass" | "DefineComponent" => {}
-                            "DefineEntity" | "DefineSpace" => {}
-                            _ => {}
-                        }
-                    }
-                }
-            }
-
             for walk_event in block.walk_descendants::<LuaAst>() {
                 match walk_event {
                     WalkEvent::Enter(node) => walk_node_enter(self, node),
@@ -277,17 +263,15 @@ impl<'a> DeclAnalyzer<'a> {
         if local_decl.is_some() {
             return local_decl;
         }
-        self.root_scope()
-            .map(|it| {
-                let root_range = it.get_range();
-                if !root_range.is_empty() {
-                    self.decl
-                        .find_local_decl(name, root_range.end() - TextSize::from(1))
-                } else {
-                    None
-                }
-            })
-            .flatten()
+        self.root_scope().and_then(|it| {
+            let root_range = it.get_range();
+            if !root_range.is_empty() {
+                self.decl
+                    .find_local_decl(name, root_range.end() - TextSize::from(1))
+            } else {
+                None
+            }
+        })
     }
 }
 

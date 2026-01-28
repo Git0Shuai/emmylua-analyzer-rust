@@ -6,6 +6,7 @@ mod closure_generic;
 mod closure_param_infer_test;
 mod closure_return_test;
 mod decl_test;
+mod define_class_test;
 mod diagnostic_disable_test;
 mod export_test;
 mod flow;
