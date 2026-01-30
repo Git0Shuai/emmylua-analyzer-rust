@@ -14,7 +14,7 @@ use crate::{
 };
 
 #[allow(clippy::too_many_arguments)]
-pub fn get_type_at_index_expr(
+pub(super) fn get_type_at_index_expr(
     db: &DbIndex,
     tree: &FlowTree,
     cache: &mut LuaInferCache,

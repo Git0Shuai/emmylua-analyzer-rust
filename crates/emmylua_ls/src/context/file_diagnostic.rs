@@ -1,5 +1,5 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
-
+use std::convert::identity;
 use emmylua_code_analysis::{EmmyLuaAnalysis, FileId, Profile};
 use log::{debug, info};
 use lsp_types::{Diagnostic, Uri};
@@ -7,6 +7,7 @@ use tokio::sync::{Mutex, RwLock};
 use tokio_util::sync::CancellationToken;
 
 use super::{ClientProxy, ProgressTask, StatusBar};
+use rayon::prelude::*;
 
 pub struct FileDiagnostic {
     analysis: Arc<RwLock<EmmyLuaAnalysis>>,
@@ -165,7 +166,6 @@ impl FileDiagnostic {
         token.replace(cancel_token.clone());
         drop(token);
 
-        let mut result = Vec::new();
         let analysis = self.analysis.read().await;
         let main_workspace_file_ids = analysis
             .compilation
@@ -174,20 +174,18 @@ impl FileDiagnostic {
             .get_main_workspace_file_ids();
         drop(analysis);
 
-        for file_id in main_workspace_file_ids {
-            if cancel_token.is_cancelled() {
-                break;
-            }
-            let analysis = self.analysis.read().await;
-            if let Some(uri) = analysis.get_uri(file_id) {
-                let diagnostics = analysis.diagnose_file(file_id, cancel_token.clone());
-                if let Some(diagnostics) = diagnostics {
-                    result.push((uri, diagnostics));
+        let analysis = self.analysis.read().await;
+        main_workspace_file_ids.par_iter().map(|file_id| {
+            if !cancel_token.is_cancelled() {
+                if let Some(uri) = analysis.get_uri(*file_id) {
+                    let diagnostics = analysis.diagnose_file(*file_id, cancel_token.clone());
+                    if let Some(diagnostics) = diagnostics {
+                        return Some((uri, diagnostics));
+                    }
                 }
             }
-        }
-
-        result
+            None
+        }).filter_map(identity).collect::<Vec<_>>()
     }
 
     pub async fn pull_workspace_diagnostics_fast(
@@ -307,8 +305,9 @@ async fn push_workspace_diagnostic(
         tokio::spawn(async move {
             let analysis = analysis.read().await;
             let diagnostics = analysis.diagnose_file(file_id, token);
+            let uri = analysis.get_uri(file_id).unwrap();
+            drop(analysis);
             if let Some(diagnostics) = diagnostics {
-                let uri = analysis.get_uri(file_id).unwrap();
                 let diagnostic_param = lsp_types::PublishDiagnosticsParams {
                     uri,
                     diagnostics,

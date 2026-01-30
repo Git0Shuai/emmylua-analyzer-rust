@@ -428,14 +428,21 @@ impl ReindexToken {
 pub struct WorkspaceFileMatcher {
     include: Vec<String>,
     exclude: Vec<String>,
+    force_include: Vec<String>,
     exclude_dir: Vec<PathBuf>,
 }
 
 impl WorkspaceFileMatcher {
-    pub fn new(include: Vec<String>, exclude: Vec<String>, exclude_dir: Vec<PathBuf>) -> Self {
+    pub fn new(
+        include: Vec<String>,
+        exclude: Vec<String>,
+        force_include: Vec<String>,
+        exclude_dir: Vec<PathBuf>,
+    ) -> Self {
         Self {
             include,
             exclude,
+            force_include,
             exclude_dir,
         }
     }
@@ -444,31 +451,31 @@ impl WorkspaceFileMatcher {
             return false;
         }
 
-        // let path_str = path.to_string_lossy().to_string().replace("\\", "/");
-        let exclude_matcher = wax::any(self.exclude.iter().map(|s| s.as_str()));
-        if let Ok(exclude_set) = exclude_matcher {
-            if exclude_set.is_match(relative_path) {
-                return false;
+        if let Ok(include_set) = wax::any(self.include.iter().map(|s| s.as_str())) {
+            if let Ok(exclude_set) = wax::any(self.exclude.iter().map(|s| s.as_str()))
+                && exclude_set.is_match(relative_path)
+            {
+                if let Ok(force_include_match) =
+                    wax::any(self.force_include.iter().map(|s| s.as_str()))
+                    && force_include_match.is_match(relative_path)
+                {
+                    true
+                } else {
+                    false
+                }
+            } else {
+                include_set.is_match(relative_path)
             }
         } else {
-            log::error!("Invalid exclude pattern");
+            true
         }
-
-        let include_matcher = wax::any(self.include.iter().map(|s| s.as_str()));
-        if let Ok(include_set) = include_matcher {
-            return include_set.is_match(relative_path);
-        } else {
-            log::error!("Invalid include pattern");
-        }
-
-        true
     }
 }
 
 impl Default for WorkspaceFileMatcher {
     fn default() -> Self {
         let include_pattern = vec!["**/*.lua".to_string()];
-        Self::new(include_pattern, vec![], vec![])
+        Self::new(include_pattern, vec![], vec![], vec![])
     }
 }
 

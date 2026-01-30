@@ -1,33 +1,30 @@
 #[derive(Debug, Copy, Clone)]
 pub struct SemanticDeclGuard {
     level: i32,
-    limit: i32,
 }
 
 impl SemanticDeclGuard {
-    pub fn new(limit: i32) -> Self {
-        Self { level: 0, limit }
+    pub fn new(level: i32) -> Self {
+        Self { level }
     }
 
     pub fn next_level(&self) -> Option<Self> {
-        if self.level > self.limit {
+        if self.level < 0 {
             return None;
         }
 
-        let new_level = self.level + 1;
         Some(Self {
-            level: new_level,
-            limit: self.limit,
+            level: self.level - 1,
         })
     }
 
     pub fn reached_limit(&self) -> bool {
-        self.level >= self.limit
+        self.level < 0
     }
 }
 
 impl Default for SemanticDeclGuard {
     fn default() -> Self {
-        Self::new(50)
+        Self::new(12)
     }
 }

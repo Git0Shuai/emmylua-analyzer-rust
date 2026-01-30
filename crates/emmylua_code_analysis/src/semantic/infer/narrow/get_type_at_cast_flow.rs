@@ -14,7 +14,7 @@ use crate::{
     },
 };
 
-pub fn get_type_at_cast_flow(
+pub(super) fn get_type_at_cast_flow(
     db: &DbIndex,
     tree: &FlowTree,
     cache: &mut LuaInferCache,

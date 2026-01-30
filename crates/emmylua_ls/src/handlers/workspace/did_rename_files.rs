@@ -155,6 +155,7 @@ fn collect_directory_lua_files(
 
     // 遍历新目录下的所有Lua文件
     for entry in WalkDir::new(new_path)
+        .follow_root_links(true)
         .into_iter()
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_file())

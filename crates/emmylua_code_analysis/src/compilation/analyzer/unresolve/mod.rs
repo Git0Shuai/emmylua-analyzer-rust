@@ -42,8 +42,9 @@ impl AnalysisPipeline for UnResolveAnalysisPipeline {
                 .push(unresolve);
         }
 
-        let mut loop_count = 0;
+        let mut loop_count = 1;
         while !reason_resolve.is_empty() {
+            log::info!("unresolve analyze. loop:{}", loop_count);
             try_resolve(db, &mut infer_manager, &mut reason_resolve);
 
             if reason_resolve.is_empty() {

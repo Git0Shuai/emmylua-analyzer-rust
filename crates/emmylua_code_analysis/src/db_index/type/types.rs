@@ -123,6 +123,7 @@ impl PartialEq for LuaType {
             (LuaType::Conditional(a), LuaType::Conditional(b)) => a == b,
             (LuaType::ConditionalInfer(a), LuaType::ConditionalInfer(b)) => a == b,
             (LuaType::Mapped(a), LuaType::Mapped(b)) => a == b,
+            (LuaType::FileEnv(a), LuaType::FileEnv(b)) => a == b,
             _ => false, // 不同变体之间不相等
         }
     }
@@ -334,6 +335,7 @@ impl LuaType {
             LuaType::BooleanConst(boolean) | LuaType::DocBooleanConst(boolean) => *boolean,
             LuaType::Union(u) => u.is_always_truthy(),
             LuaType::TypeGuard(_) => false,
+            LuaType::FileEnv(_) => true,
             _ => true,
         }
     }

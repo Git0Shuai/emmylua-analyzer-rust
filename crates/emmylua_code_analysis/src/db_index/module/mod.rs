@@ -208,6 +208,24 @@ impl LuaModuleIndex {
         }
     }
 
+    pub fn update_global_as_fenv(
+        &mut self,
+        file_id: FileId,
+        global_as_fenv: bool,
+        exceptions: &Vec<Regex>,
+    ) {
+        if let Some(module_info) = self.get_module_mut(file_id) {
+            module_info.global_as_fenv = if exceptions
+                .iter()
+                .any(|regex| regex.is_match(&module_info.full_module_name))
+            {
+                !global_as_fenv
+            } else {
+                global_as_fenv
+            };
+        }
+    }
+
     pub fn set_module_version_conds(
         &mut self,
         file_id: FileId,

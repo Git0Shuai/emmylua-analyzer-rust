@@ -16,8 +16,8 @@ use crate::{
 };
 use emmylua_parser::LuaChunk;
 use infer_cache_manager::InferCacheManager;
+use regex::Regex;
 use unresolve::UnResolve;
-use wax::Pattern;
 
 pub fn analyze(db: &mut DbIndex, need_analyzed_files: Vec<InFiled<LuaChunk>>, config: Arc<Emmyrc>) {
     if need_analyzed_files.is_empty() {
@@ -50,6 +50,13 @@ fn module_analyze(
     need_analyzed_files: Vec<InFiled<LuaChunk>>,
     config: Arc<Emmyrc>,
 ) -> Vec<(WorkspaceId, AnalyzeContext)> {
+    let global_as_fenv = config.runtime.global_as_fenv;
+    let global_as_fenv_exceptions_regex = config
+        .runtime
+        .global_as_fenv_exceptions
+        .iter()
+        .filter_map(|it| Regex::new(it).ok())
+        .collect();
     if need_analyzed_files.len() == 1 {
         let in_filed_tree = need_analyzed_files[0].clone();
         let file_id = in_filed_tree.file_id;
@@ -68,6 +75,13 @@ fn module_analyze(
             let workspace_id = workspace_id.unwrap_or(WorkspaceId::MAIN);
             let mut context = AnalyzeContext::new(config);
             context.add_tree_chunk(in_filed_tree);
+            if workspace_id.is_main() {
+                db.get_module_index_mut().update_global_as_fenv(
+                    file_id,
+                    global_as_fenv,
+                    &global_as_fenv_exceptions_regex,
+                );
+            }
             return vec![(workspace_id, context)];
         }
 
@@ -95,6 +109,13 @@ fn module_analyze(
                 .entry(workspace_id)
                 .or_default()
                 .push(in_filed_tree);
+            if workspace_id.is_main() {
+                db.get_module_index_mut().update_global_as_fenv(
+                    file_id,
+                    global_as_fenv,
+                    &global_as_fenv_exceptions_regex,
+                );
+            }
         }
     }
 
@@ -149,24 +170,6 @@ impl AnalyzeContext {
 
     pub fn add_tree_chunk(&mut self, tree: InFiled<LuaChunk>) {
         self.tree_list.push(tree);
-    }
-
-    pub fn is_global_as_fenv_file(&self, file_id: FileId, db: &DbIndex) -> bool {
-        if self.config.runtime.global_as_fenv {
-            db.get_vfs().get_file_path(&file_id).is_none_or(|path| {
-                let is_exception = wax::any(
-                    self.config
-                        .runtime
-                        .global_as_fenv_exceptions
-                        .iter()
-                        .map(|it| it.as_ref()),
-                )
-                .is_ok_and(|globs| globs.is_match(path.as_path()));
-                !is_exception
-            })
-        } else {
-            false
-        }
     }
 
     pub fn add_unresolve(&mut self, un_resolve: UnResolve, reason: InferFailReason) {

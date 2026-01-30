@@ -10,6 +10,9 @@ pub struct EmmyrcWorkspace {
     /// Ignore globs. eg: ["**/*.lua"]
     #[serde(default)]
     pub ignore_globs: Vec<String>,
+    /// Force include, even match ignore globs.
+    #[serde(default)]
+    pub force_include_globs: Vec<String>,
     #[serde(default)]
     /// Library paths. eg: "/usr/local/share/lua/5.1"
     pub library: Vec<String>,
@@ -48,6 +51,7 @@ impl Default for EmmyrcWorkspace {
         Self {
             ignore_dir: Vec::new(),
             ignore_globs: Vec::new(),
+            force_include_globs: Vec::new(),
             library: Vec::new(),
             package_dirs: Vec::new(),
             workspace_roots: Vec::new(),

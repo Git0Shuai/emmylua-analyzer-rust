@@ -154,7 +154,6 @@ pub struct DeclAnalyzer<'a> {
     scopes: Vec<LuaScopeId>,
     is_meta: bool,
     context: &'a mut AnalyzeContext,
-    global_as_fenv: bool,
 }
 
 impl<'a> DeclAnalyzer<'a> {
@@ -164,7 +163,6 @@ impl<'a> DeclAnalyzer<'a> {
         root: LuaChunk,
         context: &'a mut AnalyzeContext,
     ) -> DeclAnalyzer<'a> {
-        let global_as_fenv = context.is_global_as_fenv_file(file_id, db);
         DeclAnalyzer {
             db,
             root,
@@ -172,7 +170,6 @@ impl<'a> DeclAnalyzer<'a> {
             scopes: Vec::new(),
             is_meta: false,
             context,
-            global_as_fenv,
         }
     }
 
@@ -213,7 +210,10 @@ impl<'a> DeclAnalyzer<'a> {
     }
 
     pub fn is_global_as_fenv(&self) -> bool {
-        self.global_as_fenv
+        self.db
+            .get_module_index()
+            .get_module(self.get_file_id())
+            .map_or(false, |it| it.global_as_fenv)
     }
 
     pub fn get_decl_tree(self) -> LuaDeclarationTree {
@@ -268,6 +268,7 @@ impl<'a> DeclAnalyzer<'a> {
             if !root_range.is_empty() {
                 self.decl
                     .find_local_decl(name, root_range.end() - TextSize::from(1))
+                    .and_then(|it| if it.is_fenv() { Some(it) } else { None })
             } else {
                 None
             }

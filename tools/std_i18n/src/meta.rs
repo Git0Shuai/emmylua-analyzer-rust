@@ -54,6 +54,7 @@ pub fn write_std_meta_yaml(
     full_output: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut files: Vec<PathBuf> = WalkDir::new(std_dir)
+        .follow_root_links(true)
         .min_depth(1)
         .max_depth(2)
         .into_iter()

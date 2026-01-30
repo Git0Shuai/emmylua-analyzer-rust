@@ -83,9 +83,9 @@ pub async fn initialized_handler(
     {
         let mut workspace_manager = context.workspace_manager().write().await;
         workspace_manager.client_config = client_config.clone();
-        let (include, exclude, exclude_dir) = calculate_include_and_exclude(&emmyrc);
+        let (include, exclude, force_include, exclude_dir) = calculate_include_and_exclude(&emmyrc);
         workspace_manager.match_file_pattern =
-            WorkspaceFileMatcher::new(include, exclude, exclude_dir);
+            WorkspaceFileMatcher::new(include, exclude, force_include, exclude_dir);
         log::info!("workspace manager updated with client config and watch file patterns")
     }
 

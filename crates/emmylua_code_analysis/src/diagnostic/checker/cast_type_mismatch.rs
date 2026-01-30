@@ -1,4 +1,4 @@
-use emmylua_parser::{LuaAst, LuaAstNode, LuaDocTagCast};
+use emmylua_parser::{LuaAstNode, LuaDocTagCast};
 use rowan::TextRange;
 use std::collections::HashSet;
 
@@ -15,10 +15,8 @@ impl Checker for CastTypeMismatchChecker {
     const CODES: &[DiagnosticCode] = &[DiagnosticCode::CastTypeMismatch];
 
     fn check(context: &mut DiagnosticContext, semantic_model: &SemanticModel) {
-        for node in semantic_model.get_root().descendants::<LuaAst>() {
-            if let LuaAst::LuaDocTagCast(cast_tag) = node {
-                check_cast_tag(context, semantic_model, &cast_tag);
-            }
+        for cast_tag in semantic_model.get_root().descendants::<LuaDocTagCast>() {
+            check_cast_tag(context, semantic_model, &cast_tag);
         }
     }
 }

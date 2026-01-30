@@ -25,6 +25,7 @@ pub fn load_workspace_files(
     root: &Path,
     include_pattern: &[String],
     exclude_pattern: &[String],
+    force_include_pattern: &[String],
     exclude_dir: &[PathBuf],
     encoding: Option<&str>,
 ) -> Result<Vec<LuaFileInfo>, Box<dyn Error>> {
@@ -55,7 +56,20 @@ pub fn load_workspace_files(
         }
     };
 
+    let force_include_pattern = force_include_pattern
+        .iter()
+        .map(|s| s.as_str())
+        .collect::<Vec<&str>>();
+    let force_include_set = match wax::any(force_include_pattern) {
+        Ok(glob) => glob,
+        Err(e) => {
+            error!("Invalid ignore glob pattern: {:?}", e);
+            return Ok(files);
+        }
+    };
+
     for entry in WalkDir::new(root)
+        .follow_links(true)
         .into_iter()
         .filter_entry(|e| !exclude_dir.iter().any(|dir| e.path().starts_with(dir)))
         .filter_map(|e| e.ok())
@@ -63,7 +77,7 @@ pub fn load_workspace_files(
     {
         let path = entry.path();
         let relative_path = path.strip_prefix(root)?;
-        if exclude_set.is_match(relative_path) {
+        if exclude_set.is_match(relative_path) && !force_include_set.is_match(relative_path) {
             continue;
         }
 

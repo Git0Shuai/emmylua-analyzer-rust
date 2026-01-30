@@ -149,7 +149,7 @@ pub fn collect_files(
     include_pattern: Option<Vec<String>>,
 ) -> Vec<LuaFileInfo> {
     let mut files = Vec::new();
-    let (match_pattern, exclude, exclude_dir) =
+    let (match_pattern, exclude, force_include, exclude_dir) =
         calculate_include_and_exclude(emmyrc, exclude_pattern, include_pattern);
 
     let encoding = &emmyrc.workspace.encoding;
@@ -159,6 +159,7 @@ pub fn collect_files(
             workspace,
             &match_pattern,
             &exclude,
+            &force_include,
             &exclude_dir,
             Some(encoding),
         )
@@ -172,7 +173,7 @@ pub fn collect_files(
 }
 
 /// File patterns for workspace scanning: (include_patterns, exclude_patterns, exclude_dirs)
-type FilePatterns = (Vec<String>, Vec<String>, Vec<PathBuf>);
+type FilePatterns = (Vec<String>, Vec<String>, Vec<String>, Vec<PathBuf>);
 
 pub fn calculate_include_and_exclude(
     emmyrc: &Emmyrc,
@@ -181,6 +182,7 @@ pub fn calculate_include_and_exclude(
 ) -> FilePatterns {
     let mut include = Vec::new();
     let mut exclude = Vec::new();
+    let mut force_include = Vec::new();
     let mut exclude_dirs = Vec::new();
 
     if let Some(p) = include_pattern {
@@ -208,6 +210,11 @@ pub fn calculate_include_and_exclude(
         exclude.push(ignore_glob.clone());
     }
 
+    for force_include_glob in &emmyrc.workspace.force_include_globs {
+        log::info!("Adding ignore glob: {}", force_include_glob);
+        force_include.push(force_include_glob.clone());
+    }
+
     if let Some(p) = exclude_pattern {
         log::info!("Adding excludes from \"--exclude(or --ignore)\": {:?}", p);
         exclude.extend(p);
@@ -226,5 +233,5 @@ pub fn calculate_include_and_exclude(
     exclude.sort();
     exclude.dedup();
 
-    (include, exclude, exclude_dirs)
+    (include, exclude, force_include, exclude_dirs)
 }

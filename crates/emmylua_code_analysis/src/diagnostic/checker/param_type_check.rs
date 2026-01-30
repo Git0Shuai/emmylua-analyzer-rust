@@ -1,4 +1,4 @@
-use emmylua_parser::{LuaAst, LuaAstNode, LuaAstToken, LuaCallExpr, LuaExpr, LuaIndexExpr};
+use emmylua_parser::{LuaAstNode, LuaAstToken, LuaCallExpr, LuaExpr, LuaIndexExpr};
 use rowan::TextRange;
 
 use crate::{
@@ -20,10 +20,8 @@ impl Checker for ParamTypeCheckChecker {
     /// a simple implementation of param type check, later we will do better
     fn check(context: &mut DiagnosticContext, semantic_model: &SemanticModel) {
         let root = semantic_model.get_root().clone();
-        for node in root.descendants::<LuaAst>() {
-            if let LuaAst::LuaCallExpr(call_expr) = node {
-                check_call_expr(context, semantic_model, call_expr);
-            }
+        for call_expr in root.descendants::<LuaCallExpr>() {
+            check_call_expr(context, semantic_model, call_expr);
         }
     }
 }

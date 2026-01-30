@@ -1,4 +1,4 @@
-use emmylua_parser::{LuaAst, LuaAstNode, LuaAstToken, LuaIndexExpr, LuaNameExpr, VisibilityKind};
+use emmylua_parser::{LuaAstNode, LuaAstToken, LuaExpr, LuaIndexExpr, LuaNameExpr, VisibilityKind};
 use rowan::TextRange;
 
 use crate::{
@@ -15,12 +15,12 @@ impl Checker for AccessInvisibleChecker {
 
     fn check(context: &mut DiagnosticContext, semantic_model: &SemanticModel) {
         let root = semantic_model.get_root().clone();
-        for node in root.descendants::<LuaAst>() {
+        for node in root.descendants::<LuaExpr>() {
             match node {
-                LuaAst::LuaNameExpr(name_expr) => {
+                LuaExpr::NameExpr(name_expr) => {
                     check_name_expr(context, semantic_model, name_expr);
                 }
-                LuaAst::LuaIndexExpr(index_expr) => {
+                LuaExpr::IndexExpr(index_expr) => {
                     check_index_expr(context, semantic_model, index_expr);
                 }
                 _ => {}

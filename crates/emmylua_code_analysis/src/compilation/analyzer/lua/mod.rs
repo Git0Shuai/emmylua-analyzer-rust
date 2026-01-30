@@ -95,7 +95,6 @@ struct LuaAnalyzer<'a> {
     file_id: FileId,
     db: &'a mut DbIndex,
     context: &'a mut AnalyzeContext,
-    global_as_fenv: bool,
 }
 
 impl LuaAnalyzer<'_> {
@@ -104,12 +103,10 @@ impl LuaAnalyzer<'_> {
         file_id: FileId,
         context: &'a mut AnalyzeContext,
     ) -> LuaAnalyzer<'a> {
-        let global_as_fenv = context.is_global_as_fenv_file(file_id, db);
         LuaAnalyzer {
             file_id,
             db,
             context,
-            global_as_fenv,
         }
     }
 
@@ -119,7 +116,10 @@ impl LuaAnalyzer<'_> {
     }
 
     pub fn is_global_as_fenv(&self) -> bool {
-        self.global_as_fenv
+        self.db
+            .get_module_index()
+            .get_module(self.file_id)
+            .map_or(false, |it| it.global_as_fenv)
     }
 }
 

@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use emmylua_parser::{LuaAstNode, LuaClosureExpr, LuaNameExpr};
 use rowan::TextRange;
 
-use crate::{DiagnosticCode, LuaSignatureId, SemanticModel};
+use crate::{DiagnosticCode, LuaDeclId, LuaSignatureId, SemanticModel};
 
 use super::{Checker, DiagnosticContext};
 
@@ -80,6 +80,15 @@ fn check_name_expr(
     }
 
     if name_text == "self" && check_self_name(semantic_model, name_expr).is_some() {
+        return Some(());
+    }
+
+    if let Some(decl) = semantic_model
+        .get_db()
+        .get_decl_index()
+        .get_decl(&LuaDeclId::new(context.file_id, name_range.start()))
+        && decl.is_fenv()
+    {
         return Some(());
     }
 

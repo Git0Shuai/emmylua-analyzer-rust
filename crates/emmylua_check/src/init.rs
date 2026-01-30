@@ -140,18 +140,20 @@ pub fn collect_files(
     ignore: Option<Vec<String>>,
 ) -> Vec<LuaFileInfo> {
     let mut files = Vec::new();
-    let (match_pattern, exclude, exclude_dir) = calculate_include_and_exclude(emmyrc, ignore);
+    let (match_pattern, exclude, force_include, exclude_dir) =
+        calculate_include_and_exclude(emmyrc, ignore);
 
     let encoding = &emmyrc.workspace.encoding;
 
     for (workspace, is_lib) in workspaces {
         let loaded = if *is_lib {
-            load_workspace_files(workspace, &match_pattern, &[], &[], Some(encoding)).ok()
+            load_workspace_files(workspace, &match_pattern, &[], &[], &[], Some(encoding)).ok()
         } else {
             load_workspace_files(
                 workspace,
                 &match_pattern,
                 &exclude,
+                &force_include,
                 &exclude_dir,
                 Some(encoding),
             )
@@ -166,11 +168,12 @@ pub fn collect_files(
 }
 
 /// File patterns for workspace scanning: (include_patterns, exclude_patterns, exclude_dirs)
-type FilePatterns = (Vec<String>, Vec<String>, Vec<PathBuf>);
+type FilePatterns = (Vec<String>, Vec<String>, Vec<String>, Vec<PathBuf>);
 
 pub fn calculate_include_and_exclude(emmyrc: &Emmyrc, ignore: Option<Vec<String>>) -> FilePatterns {
     let mut include = vec!["**/*.lua".to_string(), "**/.editorconfig".to_string()];
     let mut exclude = Vec::new();
+    let mut force_include = Vec::new();
     let mut exclude_dirs = Vec::new();
 
     for extension in &emmyrc.runtime.extensions {
@@ -191,6 +194,11 @@ pub fn calculate_include_and_exclude(emmyrc: &Emmyrc, ignore: Option<Vec<String>
         exclude.push(ignore_glob.clone());
     }
 
+    for force_include_glob in &emmyrc.workspace.force_include_globs {
+        log::info!("Adding force include glob: {}", force_include_glob);
+        force_include.push(force_include_glob.clone());
+    }
+
     if let Some(ignore) = ignore {
         log::info!("Adding ignores from \"--ignore\": {:?}", ignore);
         exclude.extend(ignore);
@@ -209,5 +217,5 @@ pub fn calculate_include_and_exclude(emmyrc: &Emmyrc, ignore: Option<Vec<String>
     exclude.sort();
     exclude.dedup();
 
-    (include, exclude, exclude_dirs)
+    (include, exclude, force_include, exclude_dirs)
 }

@@ -7,7 +7,8 @@ use crate::context::{WorkspaceFolder, WorkspaceImport};
 
 pub fn collect_files(workspaces: &Vec<WorkspaceFolder>, emmyrc: &Emmyrc) -> Vec<LuaFileInfo> {
     let mut files = Vec::new();
-    let (match_pattern, exclude, exclude_dir) = calculate_include_and_exclude(emmyrc);
+    let (match_pattern, exclude, force_include, exclude_dir) =
+        calculate_include_and_exclude(emmyrc);
 
     let encoding = &emmyrc.workspace.encoding;
 
@@ -19,13 +20,21 @@ pub fn collect_files(workspaces: &Vec<WorkspaceFolder>, emmyrc: &Emmyrc) -> Vec<
         match &workspace.import {
             WorkspaceImport::All => {
                 let loaded = if workspace.is_library {
-                    load_workspace_files(&workspace.root, &match_pattern, &[], &[], Some(encoding))
-                        .ok()
+                    load_workspace_files(
+                        &workspace.root,
+                        &match_pattern,
+                        &[],
+                        &[],
+                        &[],
+                        Some(encoding),
+                    )
+                    .ok()
                 } else {
                     load_workspace_files(
                         &workspace.root,
                         &match_pattern,
                         &exclude,
+                        &force_include,
                         &exclude_dir,
                         Some(encoding),
                     )
@@ -39,12 +48,14 @@ pub fn collect_files(workspaces: &Vec<WorkspaceFolder>, emmyrc: &Emmyrc) -> Vec<
                 for sub in paths {
                     let target = workspace.root.join(sub);
                     let loaded = if workspace.is_library {
-                        load_workspace_files(&target, &match_pattern, &[], &[], Some(encoding)).ok()
+                        load_workspace_files(&target, &match_pattern, &[], &[], &[], Some(encoding))
+                            .ok()
                     } else {
                         load_workspace_files(
                             &target,
                             &match_pattern,
                             &exclude,
+                            &force_include,
                             &exclude_dir,
                             Some(encoding),
                         )
@@ -67,9 +78,12 @@ pub fn collect_files(workspaces: &Vec<WorkspaceFolder>, emmyrc: &Emmyrc) -> Vec<
     files
 }
 
-pub fn calculate_include_and_exclude(emmyrc: &Emmyrc) -> (Vec<String>, Vec<String>, Vec<PathBuf>) {
+pub fn calculate_include_and_exclude(
+    emmyrc: &Emmyrc,
+) -> (Vec<String>, Vec<String>, Vec<String>, Vec<PathBuf>) {
     let mut include = vec!["**/*.lua".to_string()];
     let mut exclude = Vec::new();
+    let mut force_include = Vec::new();
     let mut exclude_dirs = Vec::new();
 
     for extension in &emmyrc.runtime.extensions {
@@ -86,6 +100,10 @@ pub fn calculate_include_and_exclude(emmyrc: &Emmyrc) -> (Vec<String>, Vec<Strin
         exclude.push(ignore_glob.clone());
     }
 
+    for force_include_glob in &emmyrc.workspace.force_include_globs {
+        force_include.push(force_include_glob.clone());
+    }
+
     for dir in &emmyrc.workspace.ignore_dir {
         exclude_dirs.push(PathBuf::from(dir));
     }
@@ -98,5 +116,5 @@ pub fn calculate_include_and_exclude(emmyrc: &Emmyrc) -> (Vec<String>, Vec<Strin
     exclude.sort();
     exclude.dedup();
 
-    (include, exclude, exclude_dirs)
+    (include, exclude, force_include, exclude_dirs)
 }

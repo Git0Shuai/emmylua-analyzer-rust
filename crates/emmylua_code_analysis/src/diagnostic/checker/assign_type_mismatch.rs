@@ -1,8 +1,8 @@
 use std::ops::Deref;
 
 use emmylua_parser::{
-    LuaAssignStat, LuaAst, LuaAstNode, LuaAstToken, LuaExpr, LuaIndexExpr, LuaLocalStat,
-    LuaNameExpr, LuaSyntaxNode, LuaSyntaxToken, LuaTableExpr, LuaVarExpr,
+    LuaAssignStat, LuaAstNode, LuaAstToken, LuaExpr, LuaIndexExpr, LuaLocalStat,
+    LuaNameExpr, LuaStat, LuaSyntaxNode, LuaSyntaxToken, LuaTableExpr, LuaVarExpr,
 };
 use rowan::{NodeOrToken, TextRange};
 
@@ -20,12 +20,12 @@ impl Checker for AssignTypeMismatchChecker {
     const CODES: &[DiagnosticCode] = &[DiagnosticCode::AssignTypeMismatch];
 
     fn check(context: &mut DiagnosticContext, semantic_model: &SemanticModel) {
-        for node in semantic_model.get_root().descendants::<LuaAst>() {
+        for node in semantic_model.get_root().descendants::<LuaStat>() {
             match node {
-                LuaAst::LuaAssignStat(assign) => {
+                LuaStat::AssignStat(assign) => {
                     check_assign_stat(context, semantic_model, &assign);
                 }
-                LuaAst::LuaLocalStat(local) => {
+                LuaStat::LocalStat(local) => {
                     check_local_stat(context, semantic_model, &local);
                 }
                 _ => {}
@@ -384,6 +384,9 @@ fn check_assign_type_mismatch(
     }
 
     match (&source_type, &value_type) {
+        (LuaType::FileEnv(source_file_id), LuaType::FileEnv(value_file_id)) => {
+            return Some(source_file_id != value_file_id);
+        }
         // 如果源类型是定义类型, 则仅在目标类型是定义类型或引用类型时进行类型检查
         (LuaType::Def(_), LuaType::Def(_) | LuaType::Ref(_)) => {}
         (LuaType::Def(_), _) => return Some(false),

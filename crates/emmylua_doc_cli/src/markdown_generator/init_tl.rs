@@ -27,6 +27,7 @@ pub fn init_tl(override_template: Option<PathBuf>) -> Option<Tera> {
 
         if override_template.is_dir() {
             for entry in walkdir::WalkDir::new(&override_template)
+                .follow_root_links(true)
                 .into_iter()
                 .filter_map(|e| e.ok())
                 .filter(|e| e.file_type().is_file())
